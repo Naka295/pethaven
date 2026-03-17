@@ -1,0 +1,35 @@
+{
+  "name": "PetHaven — Find Pets in Armenia, Russia & Georgia",
+  "short_name": "PetHaven",
+  "description": "Adopt, buy or gift pets across Armenia, Russia and Georgia",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#1D9E75",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/icon-72.png",   "sizes": "72x72",   "type": "image/png" },
+    { "src": "/icons/icon-96.png",   "sizes": "96x96",   "type": "image/png" },
+    { "src": "/icons/icon-128.png",  "sizes": "128x128", "type": "image/png" },
+    { "src": "/icons/icon-192.png",  "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png",  "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/home.png", "sizes": "390x844", "type": "image/png", "form_factor": "narrow" }
+  ],
+  "categories": ["shopping", "lifestyle"],
+  "lang": "en",
+  "dir": "ltr",
+  "shortcuts": [
+    {
+      "name": "Browse Pets",
+      "url": "/?page=browse",
+      "description": "Find a pet near you"
+    },
+    {
+      "name": "List a Pet",
+      "url": "/?page=post",
+      "description": "Post your pet listing"
+    }
+  ]
+}

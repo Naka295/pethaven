@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PetHaven — Find Pets in Armenia, Russia & Georgia</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1D9E75">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PetHaven">
+<meta property="og:title" content="PetHaven — Find Pets in Armenia, Russia & Georgia">
+<meta property="og:description" content="Adopt, rescue or rehome pets across Armenia, Russia and Georgia. 48,000+ listings.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/icons/icon-512.png">
+<script>
+  // Point API client at production backend (replaced by CI/CD for prod builds)
+  window.API_BASE = window.location.hostname === 'localhost'
+    ? 'http://localhost:4000'
+    : 'https://api.pethaven.am';
+</script>
+<script src="/js/api.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/js/i18n.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --brand:#1D9E75;--brand-dark:#0F6E56;--brand-light:#E1F5EE;
+  --accent:#D85A30;--accent-light:#FAECE7;
+  --txt:#1a1a18;--txt2:#5a5a57;--txt3:#9a9a96;
+  --bg:#f5f4f0;--surf:#ffffff;--border:rgba(0,0,0,0.09);
+  --r:10px;--sh:0 2px 12px rgba(0,0,0,.07);
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+a{text-decoration:none;color:inherit;cursor:pointer}
+button{cursor:pointer;font-family:'Inter',sans-serif}
+
+/* ── TOPBAR ── */
+.topbar{background:#1a1a18;color:#888;font-size:12px;padding:0 1.5rem;height:34px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.topbar a,.topbar span{color:#888;cursor:pointer;transition:color .15s;white-space:nowrap}
+.topbar a:hover{color:#fff}
+.tb-left,.tb-right{display:flex;align-items:center;gap:1.25rem}
+.region-btn{display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:5px;transition:background .15s;border:none;background:none;color:#888;font-size:12px}
+.region-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+
+/* ── LANG SELECTOR ── */
+.lang-select{background:none;border:1px solid #444;border-radius:5px;color:#888;font-size:11px;padding:2px 6px;cursor:pointer}
+.lang-select option{background:#222;color:#ddd}
+
+/* ── NAVBAR ── */
+.navbar{background:var(--surf);border-bottom:1px solid var(--border);padding:0 1.5rem;height:60px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:300;box-shadow:var(--sh)}
+.logo{font-family:'Syne',sans-serif;font-size:21px;font-weight:700;color:var(--brand);white-space:nowrap;cursor:pointer}
+.logo em{color:var(--txt);font-style:normal;font-weight:400}
+.search-wrap{flex:1;max-width:460px;position:relative}
+.search-wrap input{width:100%;border:1.5px solid var(--border);border-radius:8px;padding:9px 14px 9px 38px;font-size:14px;background:var(--bg);color:var(--txt);transition:border .2s;outline:none}
+.search-wrap input:focus{border-color:var(--brand);background:#fff}
+.si{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--txt3);pointer-events:none;font-size:15px}
+.nav-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.icon-btn{background:none;border:none;padding:7px 9px;border-radius:8px;font-size:17px;color:var(--txt2);transition:background .15s;position:relative}
+.icon-btn:hover{background:var(--bg)}
+.notif{position:absolute;top:3px;right:3px;width:16px;height:16px;background:var(--accent);border-radius:50%;font-size:9px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.list-btn{background:var(--brand);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-family:'Syne',sans-serif;font-size:13px;font-weight:600;white-space:nowrap;transition:background .2s}
+.list-btn:hover{background:var(--brand-dark)}
+.donate-btn{background:none;border:1.5px solid var(--accent);color:var(--accent);padding:7px 13px;border-radius:8px;font-size:12px;font-weight:600;transition:all .2s;white-space:nowrap}
+.donate-btn:hover{background:var(--accent);color:#fff}
+
+/* ── CATBAR ── */
+.catbar{background:var(--surf);border-bottom:1px solid var(--border);padding:0 1.5rem;display:flex;overflow-x:auto;scrollbar-width:none}
+.catbar::-webkit-scrollbar{display:none}
+.cat-tab{padding:11px 13px;font-size:13px;font-weight:500;color:var(--txt2);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s}
+.cat-tab:hover{color:var(--brand)}
+.cat-tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+
+/* ── PAGES ── */
+.page{display:none}
+.page.active{display:block;animation:fadeUp .22s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── HOME ── */
+.hero{background:linear-gradient(125deg,#0a5c46,#1D9E75 55%,#5DCAA5);color:#fff;padding:3.5rem 2rem 3rem;position:relative;overflow:hidden}
+.hero::after{content:'🐾';font-size:180px;position:absolute;right:1.5rem;bottom:-30px;opacity:.09;line-height:1;pointer-events:none}
+.hero-inner{max-width:600px;position:relative;z-index:1}
+.hero h1{font-family:'Syne',sans-serif;font-size:38px;font-weight:700;line-height:1.15;margin-bottom:.6rem}
+.hero p{font-size:15px;opacity:.85;margin-bottom:1.75rem;line-height:1.65}
+.hero-search{display:flex;max-width:520px;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.18)}
+.hero-search input{flex:1;border:none;padding:13px 16px;font-size:14px;color:var(--txt);outline:none;font-family:'Inter',sans-serif}
+.hero-search select{border:none;border-left:1px solid var(--border);padding:0 10px;font-size:13px;color:var(--txt2);background:#fafafa;cursor:pointer;outline:none}
+.hero-search button{background:var(--brand);color:#fff;border:none;padding:0 20px;font-family:'Syne',sans-serif;font-size:13px;font-weight:600;transition:background .2s}
+.hero-search button:hover{background:var(--brand-dark)}
+.hero-stats{display:flex;gap:2.5rem;margin-top:1.5rem}
+.hstat strong{display:block;font-family:'Syne',sans-serif;font-size:24px;font-weight:700}
+.hstat span{font-size:12px;opacity:.75}
+
+.home-sec{padding:2rem 1.5rem;max-width:1200px;margin:0 auto}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1.25rem}
+.sec-head h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:700}
+.sec-head a{font-size:13px;color:var(--brand)}
+.sec-head a:hover{text-decoration:underline}
+
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.sp-card{background:var(--surf);border:1px solid var(--border);border-radius:var(--r);padding:1.1rem .75rem;text-align:center;cursor:pointer;transition:all .2s}
+.sp-card:hover,.sp-card.active{border-color:var(--brand);background:var(--brand-light)}
+.sp-card .ico{font-size:26px;margin-bottom:5px}
+.sp-card .nm{font-size:12px;font-weight:500}
+.sp-card .ct{font-size:11px;color:var(--txt3)}
+
+/* ── PET GRID ── */
+.pet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px}
+.pcard{background:var(--surf);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;transition:all .2s}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 8px 28px rgba(0,0,0,.1);border-color:#bbb}
+.pimg{height:165px;display:flex;align-items:center;justify-content:center;font-size:58px;position:relative}
+.pimg img{width:100%;height:100%;object-fit:cover}
+.pbadge{position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:500}
+.b-a{background:#E1F5EE;color:#0F6E56}
+.b-s{background:#FAECE7;color:#993C1D}
+.b-g{background:#EAF3DE;color:#3B6D11}
+.pfav{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.92);border:none;width:28px;height:28px;border-radius:50%;font-size:13px;display:flex;align-items:center;justify-content:center;transition:transform .2s}
+.pfav:hover{transform:scale(1.15)}
+.pbody{padding:12px}
+.pname{font-family:'Syne',sans-serif;font-weight:600;font-size:15px}
+.pbreed{font-size:12px;color:var(--txt3);margin:2px 0 8px}
+.pfoot{display:flex;justify-content:space-between;align-items:center}
+.pprice{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--brand)}
+.ploc{font-size:11px;color:var(--txt3)}
+.pregion{font-size:10px;background:var(--bg);padding:2px 7px;border-radius:10px;color:var(--txt2);margin-top:5px;display:inline-block}
+.pfeatured{border-color:#EF9F27!important;background:linear-gradient(to bottom,#fffdf5,#fff)}
+.pfeatured .pname::after{content:'★';color:#EF9F27;margin-left:5px;font-size:12px}
+
+/* ── BROWSE ── */
+.browse-wrap{display:flex;min-height:calc(100vh - 130px)}
+.b-sidebar{width:220px;flex-shrink:0;background:var(--surf);border-right:1px solid var(--border);padding:1.25rem;overflow-y:auto}
+.b-main{flex:1;padding:1.25rem;overflow:hidden}
+.fg{margin-bottom:1.1rem}
+.fg h4{font-size:11px;font-weight:600;color:var(--txt3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.55rem}
+.fopt{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:13px}
+.fopt input{accent-color:var(--brand)}
+.price-range{width:100%;accent-color:var(--brand);margin:5px 0}
+.browse-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px}
+.sort-sel{border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:13px;background:var(--surf);color:var(--txt)}
+.view-toggle{display:flex;gap:4px}
+.vbtn{border:1px solid var(--border);background:var(--surf);padding:7px 12px;border-radius:7px;font-size:13px;color:var(--txt2);transition:all .2s}
+.vbtn.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+
+/* ── MAP VIEW ── */
+#map-container{width:100%;height:calc(100vh - 200px);min-height:400px;border-radius:var(--r);overflow:hidden;border:1px solid var(--border)}
+.map-legend{display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--txt2)}
+.leg-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+
+/* ── AUTH MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:900;display:flex;align-items:center;justify-content:center}
+.overlay.hidden{display:none}
+.modal{background:#fff;border-radius:16px;width:430px;max-width:calc(100vw - 2rem);max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.mhead{padding:1.5rem 1.5rem 0;display:flex;justify-content:space-between;align-items:center}
+.mhead h2{font-family:'Syne',sans-serif;font-size:22px;font-weight:700}
+.mclose{background:none;border:none;font-size:20px;color:var(--txt3);padding:4px;border-radius:6px}
+.mclose:hover{background:var(--bg)}
+.mtabs{display:flex;border-bottom:1px solid var(--border);margin:1rem 1.5rem 0}
+.mtab{flex:1;padding:10px;text-align:center;font-size:14px;font-weight:500;color:var(--txt3);border-bottom:2px solid transparent;transition:all .2s}
+.mtab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.mbody{padding:1.5rem}
+.fg2{margin-bottom:.9rem}
+.fg2 label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
+.fg2 input,.fg2 select{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:14px;background:var(--bg);color:var(--txt);outline:none;transition:border .2s;font-family:'Inter',sans-serif}
+.fg2 input:focus,.fg2 select:focus{border-color:var(--brand);background:#fff}
+.abtn{width:100%;background:var(--brand);color:#fff;border:none;padding:12px;border-radius:9px;font-family:'Syne',sans-serif;font-size:15px;font-weight:600;transition:background .2s;margin-top:.2rem}
+.abtn:hover{background:var(--brand-dark)}
+.adiv{text-align:center;font-size:12px;color:var(--txt3);margin:.9rem 0;position:relative}
+.adiv::before,.adiv::after{content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--border)}
+.adiv::before{left:0}.adiv::after{right:0}
+.sbtn{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px;font-size:13px;margin-bottom:7px;transition:background .2s}
+.sbtn:hover{background:#e8e7e3}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── REGION MODAL ── */
+.region-modal{background:#fff;border-radius:16px;width:460px;max-width:calc(100vw - 2rem);max-height:80vh;overflow:hidden;display:flex;flex-direction:column}
+.rm-search{padding:.75rem 1.5rem;border-bottom:1px solid var(--border)}
+.rm-search input{width:100%;border:1px solid var(--border);border-radius:7px;padding:7px 11px;font-size:13px;outline:none}
+.rm-search input:focus{border-color:var(--brand)}
+.rm-list{padding:1rem 1.5rem;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.rm-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px;transition:background .15s}
+.rm-item:hover{background:var(--bg)}
+.rm-item.sel{background:var(--brand-light);color:var(--brand-dark)}
+.rm-item .flag{font-size:22px}
+.rm-sub{font-size:11px;color:var(--txt3)}
+
+/* ── PROFILE ── */
+.prof-layout{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 130px)}
+.prof-sidebar{background:var(--surf);border-right:1px solid var(--border);padding:1.5rem}
+.pavatar{width:76px;height:76px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:var(--brand-dark);font-family:'Syne',sans-serif;margin:0 auto .9rem}
+.pname-lbl{text-align:center;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:2px}
+.pbadge-lbl{text-align:center;font-size:11px;color:var(--txt3);margin-bottom:1rem}
+.pstats{display:flex;justify-content:center;gap:1.5rem;margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.pst{text-align:center}
+.pst strong{display:block;font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
+.pst span{font-size:11px;color:var(--txt3)}
+.pnav{display:flex;flex-direction:column;gap:2px}
+.pni{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;font-size:13px;font-weight:500;color:var(--txt2);transition:all .2s}
+.pni:hover{background:var(--bg);color:var(--txt)}
+.pni.active{background:var(--brand-light);color:var(--brand-dark)}
+.pni .ic{font-size:15px;width:18px;text-align:center}
+.pcontent{padding:1.5rem}
+.ptitle{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:1.25rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.infogrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1.5rem}
+.infocard{background:var(--bg);border-radius:8px;padding:.9rem}
+.infocard label{font-size:11px;color:var(--txt3);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px}
+.infocard p{font-size:14px;font-weight:500}
+.sf{margin-bottom:.9rem}
+.sf label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
+.sf input,.sf select,.sf textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:13px;background:var(--bg);outline:none;font-family:'Inter',sans-serif;color:var(--txt)}
+.sf input:focus,.sf select:focus,.sf textarea:focus{border-color:var(--brand);background:#fff}
+.save-btn{background:var(--brand);color:#fff;border:none;padding:10px 22px;border-radius:8px;font-family:'Syne',sans-serif;font-size:14px;font-weight:600}
+.save-btn:hover{background:var(--brand-dark)}
+.msg-row{background:var(--bg);border-radius:10px;padding:1rem;display:flex;gap:11px;align-items:center;cursor:pointer;transition:background .15s;margin-bottom:7px}
+.msg-row:hover{background:#ebe9e4}
+.msg-av{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-family:'Syne',sans-serif;font-size:14px;flex-shrink:0}
+.msg-body{flex:1;min-width:0}
+.msg-from{font-weight:600;font-size:13px}
+.msg-preview{font-size:12px;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg-time{font-size:11px;color:var(--txt3);white-space:nowrap}
+
+/* ── POST FORM ── */
+.post-wrap{max-width:660px;margin:0 auto;padding:1.75rem 1.5rem}
+.fsec{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+.fsec-title{font-size:13px;font-weight:600;margin-bottom:.75rem;padding-bottom:.6rem;border-bottom:1px solid var(--border)}
+.type-row{display:flex;gap:8px}
+.tbtn{flex:1;padding:9px 6px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:none;color:var(--txt);transition:all .2s}
+.tbtn.sel{border-color:var(--brand);background:var(--brand-light);color:var(--brand-dark);font-weight:600}
+.upload-zone{border:2px dashed var(--border);border-radius:10px;padding:2rem;text-align:center;background:var(--bg);cursor:pointer;transition:all .2s}
+.upload-zone:hover{border-color:var(--brand);background:var(--brand-light)}
+.pub-btn{width:100%;background:var(--brand);color:#fff;border:none;padding:13px;border-radius:10px;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;transition:background .2s}
+.pub-btn:hover{background:var(--brand-dark)}
+
+/* ── DONATE MODAL ── */
+.donate-modal{background:#fff;border-radius:16px;width:460px;max-width:calc(100vw - 2rem);padding:2rem}
+.donate-header{text-align:center;margin-bottom:1.5rem}
+.donate-header h2{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;margin-bottom:.4rem}
+.donate-header p{font-size:14px;color:var(--txt2)}
+.donate-options{display:flex;flex-direction:column;gap:10px;margin-bottom:1.25rem}
+.dopt{display:flex;align-items:center;gap:12px;border:1.5px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;transition:all .2s}
+.dopt:hover{border-color:var(--brand);background:var(--brand-light)}
+.dopt-icon{font-size:26px;width:36px;text-align:center;flex-shrink:0}
+.dopt-text strong{display:block;font-size:14px;font-weight:600}
+.dopt-text span{font-size:12px;color:var(--txt3)}
+.amount-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.25rem}
+.apill{border:1px solid var(--border);background:var(--bg);border-radius:20px;padding:6px 14px;font-size:13px;font-weight:500;transition:all .2s}
+.apill:hover,.apill.sel{background:var(--brand);color:#fff;border-color:var(--brand)}
+.donate-close-btn{width:100%;background:none;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:14px;color:var(--txt2);margin-top:.5rem}
+.donate-close-btn:hover{background:var(--bg)}
+
+/* ── FEATURED UPSELL ── */
+.featured-banner{background:linear-gradient(135deg,#FAEEDA,#FAC775);border:1px solid #EF9F27;border-radius:10px;padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.featured-banner p{font-size:13px;color:#633806}
+.featured-banner strong{display:block;font-size:14px;font-weight:600;color:#412402}
+.featured-pay-btn{background:#EF9F27;color:#fff;border:none;padding:8px 16px;border-radius:7px;font-size:13px;font-weight:600;white-space:nowrap}
+.featured-pay-btn:hover{background:#BA7517}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:#1a1a18;color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;z-index:9999;transform:translateY(50px);opacity:0;transition:all .3s;pointer-events:none;max-width:300px}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ── FOOTER ── */
+footer{background:#1a1a18;color:#555;padding:2.5rem 1.5rem 1.5rem;margin-top:3rem}
+.footer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1.5rem;max-width:960px;margin:0 auto}
+.fc h4{font-family:'Syne',sans-serif;font-size:13px;color:#999;font-weight:600;margin-bottom:.7rem}
+.fc a{display:block;font-size:12px;color:#555;margin-bottom:5px}
+.fc a:hover{color:#aaa}
+.footer-bottom{border-top:1px solid #2a2a28;margin-top:1.5rem;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.75rem;font-size:11px;color:#444}
+.footer-donate{display:flex;align-items:center;gap:8px}
+.footer-donate button{background:none;border:1px solid #555;color:#888;padding:4px 12px;border-radius:20px;font-size:11px}
+.footer-donate button:hover{border-color:#aaa;color:#ccc}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="tb-left">
+    <button class="region-btn" id="region-btn" onclick="openRegion()">
+      <span id="tb-flag">🇦🇲</span>
+      <span id="tb-region">Armenia</span>
+      <span style="font-size:10px">▾</span>
+    </button>
+    <a data-t="topbar_help">Help</a>
+    <a data-t="topbar_app">App</a>
+    <a data-t="topbar_sell">Sell with us</a>
+  </div>
+  <div class="tb-right">
+    <select class="lang-select" id="lang-sel" onchange="setLang(this.value)">
+      <option value="en">EN</option>
+      <option value="ru">RU</option>
+      <option value="hy">ՀՅ</option>
+    </select>
+    <a data-t="topbar_track">Track order</a>
+    <a data-t="topbar_blog">Blog</a>
+    <a onclick="openAuth()" data-t="nav_signin">Sign in</a>
+  </div>
+</div>
+
+<!-- NAVBAR -->
+<div class="navbar">
+  <div class="logo" onclick="nav('home')">Pet<em>Haven</em></div>
+  <div class="search-wrap">
+    <span class="si">🔍</span>
+    <input type="text" id="main-search" data-ph="hero_search_placeholder" placeholder="Search breed, species, city…" oninput="liveSearch(this.value)">
+  </div>
+  <div class="nav-right">
+    <button class="donate-btn" onclick="openDonate()" data-t="donate_btn">💛 Donate</button>
+    <button class="icon-btn" title="Favourites">🤍<span class="notif">3</span></button>
+    <button class="icon-btn" title="Messages">💬<span class="notif">1</span></button>
+    <button class="icon-btn" onclick="nav('profile')">👤</button>
+    <button class="list-btn" onclick="nav('post')" data-t="nav_list_btn">+ List a Pet</button>
+  </div>
+</div>
+
+<!-- CATBAR -->
+<div class="catbar" id="catbar">
+  <div class="cat-tab active" onclick="setCat(this,'all')">All Pets</div>
+  <div class="cat-tab" onclick="setCat(this,'dog')">🐶 <span data-t="sp_dog">Dogs</span></div>
+  <div class="cat-tab" onclick="setCat(this,'cat')">🐱 <span data-t="sp_cat">Cats</span></div>
+  <div class="cat-tab" onclick="setCat(this,'bird')">🐦 <span data-t="sp_bird">Birds</span></div>
+  <div class="cat-tab" onclick="setCat(this,'reptile')">🦎 <span data-t="sp_reptile">Reptiles</span></div>
+  <div class="cat-tab" onclick="setCat(this,'rabbit')">🐰 <span data-t="sp_rabbit">Small Pets</span></div>
+  <div class="cat-tab" onclick="setCat(this,'fish')">🐠 <span data-t="sp_fish">Fish</span></div>
+  <div class="cat-tab" onclick="setCat(this,'exotic')">🦜 <span data-t="sp_exotic">Exotic</span></div>
+  <div class="cat-tab" onclick="setCat(this,'farm')">🐄 <span data-t="sp_farm">Farm</span></div>
+</div>
+
+<!-- ════════════════ HOME ════════════════ -->
+<div id="p-home" class="page active">
+  <div class="hero">
+    <div class="hero-inner">
+      <h1 data-t="hero_title">Find your perfect companion</h1>
+      <p data-t="hero_sub">Adopt, rescue, or rehome pets across 3 regions.</p>
+      <div class="hero-search">
+        <input type="text" data-ph="hero_search_placeholder" placeholder="Search breed, species, city…">
+        <select>
+          <option data-t="filter_type">All types</option>
+          <option data-t="filter_adopt">Adoption</option>
+          <option data-t="filter_sale">For Sale</option>
+          <option data-t="filter_gift">Free / Gift</option>
+        </select>
+        <button onclick="nav('browse')" data-t="hero_btn_browse">Search</button>
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><strong>48K+</strong><span data-t="hero_stat_listed">Pets listed</span></div>
+        <div class="hstat"><strong>3</strong><span data-t="hero_stat_regions">Regions</span></div>
+        <div class="hstat"><strong>18K+</strong><span data-t="hero_stat_adopted">Happy adoptions</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="home-sec">
+    <div class="sec-head"><h2>Browse by species</h2><a onclick="nav('browse')">See all →</a></div>
+    <div class="sp-grid">
+      <div class="sp-card" onclick="nav('browse','dog')"><div class="ico">🐶</div><div class="nm" data-t="sp_dog">Dogs</div><div class="ct">12,400</div></div>
+      <div class="sp-card" onclick="nav('browse','cat')"><div class="ico">🐱</div><div class="nm" data-t="sp_cat">Cats</div><div class="ct">9,800</div></div>
+      <div class="sp-card" onclick="nav('browse','bird')"><div class="ico">🐦</div><div class="nm" data-t="sp_bird">Birds</div><div class="ct">3,200</div></div>
+      <div class="sp-card" onclick="nav('browse','reptile')"><div class="ico">🦎</div><div class="nm" data-t="sp_reptile">Reptiles</div><div class="ct">1,400</div></div>
+      <div class="sp-card" onclick="nav('browse','rabbit')"><div class="ico">🐰</div><div class="nm" data-t="sp_rabbit">Small Pets</div><div class="ct">2,100</div></div>
+      <div class="sp-card" onclick="nav('browse','fish')"><div class="ico">🐠</div><div class="nm" data-t="sp_fish">Fish</div><div class="ct">1,800</div></div>
+      <div class="sp-card" onclick="nav('browse','exotic')"><div class="ico">🦜</div><div class="nm" data-t="sp_exotic">Exotic</div><div class="ct">900</div></div>
+      <div class="sp-card" onclick="nav('browse','farm')"><div class="ico">🐄</div><div class="nm" data-t="sp_farm">Farm</div><div class="ct">700</div></div>
+    </div>
+  </div>
+
+  <div style="background:var(--surf);padding:.5rem 0">
+    <div class="home-sec">
+      <div class="sec-head"><h2>Recently listed near you</h2><a onclick="nav('browse')">View all</a></div>
+      <div class="pet-grid" id="home-grid"></div>
+    </div>
+  </div>
+
+  <div class="home-sec">
+    <div class="sec-head"><h2>Popular in the region</h2><a onclick="nav('browse')">View all</a></div>
+    <div class="pet-grid" id="world-grid"></div>
+  </div>
+
+  <footer>
+    <div class="footer-grid">
+      <div class="fc"><h4>PetHaven</h4><a>About us</a><a>Blog</a><a>Press</a><a>Careers</a></div>
+      <div class="fc"><h4>For Pet Owners</h4><a onclick="nav('post')">List a pet</a><a>Pricing</a><a>Success stories</a></div>
+      <div class="fc"><h4>Find a Pet</h4><a onclick="nav('browse')">Browse all</a><a>Adoption guide</a><a>Pet care tips</a></div>
+      <div class="fc"><h4>Support</h4><a>Help center</a><a>Contact us</a><a>Safety tips</a><a>Report listing</a></div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 PetHaven · Armenia · Russia · Georgia</span>
+      <div class="footer-donate">
+        <span>Support us:</span>
+        <button onclick="openDonate()">💛 Donate</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- ════════════════ BROWSE ════════════════ -->
+<div id="p-browse" class="page">
+  <div class="browse-wrap">
+    <!-- Sidebar -->
+    <div class="b-sidebar">
+      <div class="fg">
+        <h4 data-t="filter_type">Listing Type</h4>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> <span data-t="filter_adopt">Adoption</span></label>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> <span data-t="filter_sale">For Sale</span></label>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> <span data-t="filter_gift">Free / Gift</span></label>
+      </div>
+      <div class="fg">
+        <h4 data-t="filter_country">Region</h4>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> 🇦🇲 <span data-t="country_ARM">Armenia</span></label>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> 🇷🇺 <span data-t="country_RUS">Russia</span></label>
+        <label class="fopt"><input type="checkbox" checked onchange="applyFilters()"> 🇬🇪 <span data-t="country_GEO">Georgia</span></label>
+      </div>
+      <div class="fg">
+        <h4 data-t="filter_age">Age</h4>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> Baby (0–6 mo)</label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> Young (6m–2yr)</label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> Adult (2–7yr)</label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> Senior (7yr+)</label>
+      </div>
+      <div class="fg">
+        <h4 data-t="filter_max_price">Max price</h4>
+        <input type="range" class="price-range" min="0" max="1000" value="1000" id="price-range"
+               oninput="document.getElementById('pval').textContent='$'+this.value;applyFilters()">
+        <div style="font-size:12px;color:var(--txt3)">Up to <span id="pval">$1000</span></div>
+      </div>
+      <div class="fg">
+        <h4 data-t="filter_health">Health</h4>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> <span data-t="filter_vaccinated">Vaccinated</span></label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> <span data-t="filter_neutered">Neutered</span></label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> <span data-t="filter_microchipped">Microchipped</span></label>
+        <label class="fopt"><input type="checkbox" onchange="applyFilters()"> <span data-t="filter_vet">Vet checked</span></label>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="b-main">
+      <div class="browse-toolbar">
+        <span id="b-count" style="font-size:13px;color:var(--txt3)">Showing 8 results</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select class="sort-sel" onchange="applyFilters()">
+            <option data-t="sort_newest">Newest first</option>
+            <option data-t="sort_price_asc">Price ↑</option>
+            <option data-t="sort_price_desc">Price ↓</option>
+            <option data-t="sort_popular">Most viewed</option>
+          </select>
+          <div class="view-toggle">
+            <button class="vbtn active" id="vbtn-list" onclick="setView('list')" data-t="view_list">≡ List</button>
+            <button class="vbtn" id="vbtn-map" onclick="setView('map')" data-t="view_map">🗺 Map</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- List view -->
+      <div id="list-view">
+        <div class="pet-grid" id="browse-grid"></div>
+      </div>
+
+      <!-- Map view -->
+      <div id="map-view" style="display:none">
+        <div class="map-legend">
+          <div class="leg-item"><div class="leg-dot" style="background:#1D9E75"></div> <span data-t="map_pin_adopt">For Adoption</span></div>
+          <div class="leg-item"><div class="leg-dot" style="background:#D85A30"></div> <span data-t="map_pin_sale">For Sale</span></div>
+          <div class="leg-item"><div class="leg-dot" style="background:#3B6D11"></div> <span data-t="map_pin_gift">Free Gift</span></div>
+        </div>
+        <div id="map-container"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ POST ════════════════ -->
+<div id="p-post" class="page">
+  <div class="post-wrap">
+    <div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:700;margin-bottom:.25rem" data-t="post_title">List your pet</div>
+    <div style="font-size:14px;color:var(--txt3);margin-bottom:1.5rem" data-t="post_sub">Reach adopters across Armenia, Russia & Georgia</div>
+
+    <div class="fsec">
+      <div class="fsec-title" data-t="post_type">Listing type</div>
+      <div class="type-row">
+        <button class="tbtn sel" onclick="selType(this)">🤝 <span data-t="filter_adopt">Adoption</span></button>
+        <button class="tbtn" onclick="selType(this)">💰 <span data-t="filter_sale">For Sale</span></button>
+        <button class="tbtn" onclick="selType(this)">🎁 <span data-t="filter_gift">Free Gift</span></button>
+      </div>
+    </div>
+
+    <div class="fsec">
+      <div class="fsec-title" data-t="post_details">Pet details</div>
+      <div class="row2" style="margin-bottom:10px">
+        <div class="sf"><label data-t="post_name">Pet name</label><input type="text" placeholder="e.g. Max"></div>
+        <div class="sf"><label data-t="post_species">Species</label>
+          <select>
+            <option>🐶 Dog</option><option>🐱 Cat</option><option>🐦 Bird</option>
+            <option>🦎 Reptile</option><option>🐰 Rabbit</option><option>🐠 Fish</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2" style="margin-bottom:10px">
+        <div class="sf"><label data-t="post_breed">Breed</label><input type="text" placeholder="e.g. Golden Retriever"></div>
+        <div class="sf"><label data-t="post_age">Age</label><input type="text" placeholder="e.g. 2 years"></div>
+      </div>
+      <div class="row2" style="margin-bottom:10px">
+        <div class="sf"><label data-t="post_gender">Gender</label>
+          <select><option>Male</option><option>Female</option><option>Unknown</option></select>
+        </div>
+        <div class="sf"><label data-t="post_price">Price</label><input type="number" placeholder="0"></div>
+      </div>
+      <div class="row2" style="margin-bottom:10px">
+        <div class="sf"><label>Region</label>
+          <select>
+            <option>🇦🇲 Armenia</option>
+            <option>🇷🇺 Russia</option>
+            <option>🇬🇪 Georgia</option>
+          </select>
+        </div>
+        <div class="sf"><label data-t="post_city">City</label><input type="text" placeholder="e.g. Yerevan"></div>
+      </div>
+      <div class="sf"><label data-t="post_desc">Description</label>
+        <textarea style="min-height:90px" placeholder="Describe your pet's personality…"></textarea>
+      </div>
+      <div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-top:.5rem">
+        <label class="fopt"><input type="checkbox"> <span data-t="filter_vaccinated">Vaccinated</span></label>
+        <label class="fopt"><input type="checkbox"> <span data-t="filter_neutered">Neutered</span></label>
+        <label class="fopt"><input type="checkbox"> <span data-t="filter_microchipped">Microchipped</span></label>
+        <label class="fopt"><input type="checkbox"> <span data-t="filter_vet">Vet checked</span></label>
+      </div>
+    </div>
+
+    <div class="fsec">
+      <div class="fsec-title" data-t="post_photos">Photos</div>
+      <div class="upload-zone">
+        <div style="font-size:30px;margin-bottom:7px">📷</div>
+        <div style="font-size:13px;color:var(--txt3)" data-t="post_upload">Click or drag to upload (up to 8 photos)</div>
+      </div>
+    </div>
+
+    <div class="fsec">
+      <div class="fsec-title" data-t="post_contact">Your contact</div>
+      <div class="row2">
+        <div class="sf"><label>Name</label><input type="text" placeholder="Full name"></div>
+        <div class="sf"><label data-t="post_phone">Phone</label><input type="text" placeholder="+374 / +7 / +995"></div>
+      </div>
+    </div>
+
+    <!-- Featured upsell -->
+    <div class="featured-banner">
+      <div>
+        <strong data-t="featured_title">Feature your listing ⭐</strong>
+        <p data-t="featured_sub">7 days for $4.99 / 2000 AMD — get seen by 10× more people</p>
+      </div>
+      <button class="featured-pay-btn" onclick="openFeaturedPay()">Upgrade →</button>
+    </div>
+
+    <button class="pub-btn" onclick="publishListing()" data-t="post_publish">Publish listing →</button>
+  </div>
+</div>
+
+<!-- ════════════════ PROFILE ════════════════ -->
+<div id="p-profile" class="page">
+  <div class="prof-layout">
+    <div class="prof-sidebar">
+      <div class="pavatar">AH</div>
+      <div class="pname-lbl">Ani Harutyunyan</div>
+      <div class="pbadge-lbl">🇦🇲 Yerevan · 2024</div>
+      <div class="pstats">
+        <div class="pst"><strong>8</strong><span data-t="prof_listings">Listings</span></div>
+        <div class="pst"><strong>4.9★</strong><span data-t="prof_rating">Rating</span></div>
+        <div class="pst"><strong>5</strong><span data-t="prof_adopted">Adopted</span></div>
+      </div>
+      <div class="pnav">
+        <div class="pni active" onclick="showTab(this,'t-about')"><span class="ic">👤</span><span data-t="prof_about">About me</span></div>
+        <div class="pni" onclick="showTab(this,'t-posts')"><span class="ic">📋</span><span data-t="prof_posts">My listings</span></div>
+        <div class="pni" onclick="showTab(this,'t-favs')"><span class="ic">🤍</span><span data-t="prof_favs">Favourites</span></div>
+        <div class="pni" onclick="showTab(this,'t-msgs')"><span class="ic">💬</span><span data-t="prof_msgs">Messages</span></div>
+        <div class="pni" onclick="showTab(this,'t-settings')"><span class="ic">⚙️</span><span data-t="prof_settings">Settings</span></div>
+        <div class="pni" style="margin-top:1rem;color:#c0392b" onclick="toast('Signed out')"><span class="ic">🚪</span><span data-t="prof_signout">Sign out</span></div>
+      </div>
+    </div>
+    <div class="pcontent">
+      <div id="t-about">
+        <div class="ptitle" data-t="prof_about">About me</div>
+        <div class="infogrid">
+          <div class="infocard"><label>Full name</label><p>Ani Harutyunyan</p></div>
+          <div class="infocard"><label>Email</label><p>ani@example.com</p></div>
+          <div class="infocard"><label>Phone</label><p>+374 91 000 000</p></div>
+          <div class="infocard"><label>Region</label><p>🇦🇲 Armenia</p></div>
+          <div class="infocard"><label>City</label><p>Yerevan</p></div>
+          <div class="infocard"><label>Member since</label><p>January 2024</p></div>
+        </div>
+        <div style="font-size:13px;color:var(--txt2);background:var(--bg);padding:1rem;border-radius:8px;line-height:1.7;margin-bottom:1rem">
+          I'm a passionate animal lover based in Yerevan. I've rescued several dogs and cats and I'm always happy to help connect pets with loving families.
+        </div>
+        <button class="save-btn" onclick="toast('Profile updated ✓')" data-t="prof_edit">Edit profile</button>
+      </div>
+
+      <div id="t-posts" style="display:none">
+        <div class="ptitle" data-t="prof_posts">My listings</div>
+        <div class="pet-grid" id="prof-grid"></div>
+        <div style="margin-top:1.25rem">
+          <button class="list-btn" onclick="nav('post')" data-t="prof_add_listing">+ Add new listing</button>
+        </div>
+      </div>
+
+      <div id="t-favs" style="display:none">
+        <div class="ptitle" data-t="prof_favs">Favourites</div>
+        <div class="pet-grid" id="fav-grid"></div>
+      </div>
+
+      <div id="t-msgs" style="display:none">
+        <div class="ptitle" data-t="prof_msgs">Messages</div>
+        <div class="msg-row"><div class="msg-av" style="background:#E1F5EE;color:#0F6E56">KM</div><div class="msg-body"><div class="msg-from">Karen Manukyan</div><div class="msg-preview">Is Max still available for adoption?</div></div><div class="msg-time">2h ago</div></div>
+        <div class="msg-row"><div class="msg-av" style="background:#EAF3DE;color:#3B6D11">SK</div><div class="msg-body"><div class="msg-from">Sara Kim</div><div class="msg-preview">Hi! I'm interested in the Persian kitten 🐱</div></div><div class="msg-time">1d ago</div></div>
+        <div class="msg-row"><div class="msg-av" style="background:#E6F1FB;color:#185FA5">ИС</div><div class="msg-body"><div class="msg-from">Иван Соколов</div><div class="msg-preview">Здравствуйте, расскажите про попугая</div></div><div class="msg-time">2d ago</div></div>
+      </div>
+
+      <div id="t-settings" style="display:none">
+        <div class="ptitle" data-t="prof_settings">Settings</div>
+        <div style="max-width:440px;display:flex;flex-direction:column;gap:10px">
+          <div class="sf"><label>Display name</label><input type="text" value="Ani Harutyunyan"></div>
+          <div class="sf"><label>Email</label><input type="text" value="ani@example.com"></div>
+          <div class="sf"><label>Phone</label><input type="text" value="+374 91 000 000"></div>
+          <div class="sf"><label>Region</label>
+            <select>
+              <option>🇦🇲 Armenia</option>
+              <option>🇷🇺 Russia</option>
+              <option>🇬🇪 Georgia</option>
+            </select>
+          </div>
+          <div class="sf"><label data-t="settings_language">Language</label>
+            <select onchange="setLang(this.value);document.getElementById('lang-sel').value=this.value">
+              <option value="en">English</option>
+              <option value="ru">Русский</option>
+              <option value="hy">Հայerеն</option>
+            </select>
+          </div>
+          <div style="background:var(--bg);border-radius:10px;padding:1rem">
+            <div style="font-size:13px;font-weight:600;margin-bottom:.75rem" data-t="settings_notifications">Notifications</div>
+            <label class="fopt"><input type="checkbox" checked> <span data-t="settings_notif_msg">New messages</span></label>
+            <label class="fopt"><input type="checkbox" checked> <span data-t="settings_notif_area">New pets in my area</span></label>
+            <label class="fopt"><input type="checkbox"> <span data-t="settings_digest">Weekly digest</span></label>
+          </div>
+          <button class="save-btn" onclick="toast('Settings saved ✓')" data-t="prof_save">Save changes</button>
+          <div style="border-top:1px solid var(--border);padding-top:1rem;margin-top:.25rem">
+            <div style="font-size:13px;font-weight:600;color:#c0392b;margin-bottom:.5rem" data-t="prof_danger">Danger zone</div>
+            <button style="border:1px solid #e74c3c;background:none;color:#c0392b;padding:8px 16px;border-radius:7px;font-size:13px" data-t="prof_delete">Delete account</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ OVERLAYS ════════════ -->
+
+<!-- Auth Modal -->
+<div class="overlay hidden" id="auth-ov">
+  <div class="modal">
+    <div class="mhead"><h2 data-t="auth_welcome">Welcome to PetHaven</h2><button class="mclose" onclick="closeOverlay('auth-ov')">✕</button></div>
+    <div class="mtabs">
+      <div class="mtab active" onclick="authTab(this,'al')" data-t="auth_signin">Sign in</div>
+      <div class="mtab" onclick="authTab(this,'ar')" data-t="auth_register">Create account</div>
+    </div>
+    <div class="mbody">
+      <div id="al">
+        <div class="fg2"><label data-t="auth_email">Email</label><input type="text" placeholder="you@email.com"></div>
+        <div class="fg2"><label data-t="auth_password">Password</label><input type="password" placeholder="••••••••"></div>
+        <button class="abtn" onclick="doLogin()" data-t="auth_btn_signin">Sign in</button>
+        <div class="adiv" data-t="auth_or">or continue with</div>
+        <button class="sbtn" data-t="auth_google">🌐 Continue with Google</button>
+        <button class="sbtn" data-t="auth_facebook">📘 Continue with Facebook</button>
+        <div style="text-align:center;font-size:12px;color:var(--txt3);margin-top:.75rem"><a style="color:var(--brand)" data-t="auth_forgot">Forgot password?</a></div>
+      </div>
+      <div id="ar" style="display:none">
+        <div class="row2">
+          <div class="fg2"><label data-t="auth_name_first">First name</label><input type="text" placeholder="Ani"></div>
+          <div class="fg2"><label data-t="auth_name_last">Last name</label><input type="text" placeholder="Harutyunyan"></div>
+        </div>
+        <div class="fg2"><label data-t="auth_email">Email</label><input type="text" placeholder="you@email.com"></div>
+        <div class="fg2"><label data-t="auth_country">Region</label>
+          <select>
+            <option>🇦🇲 Armenia</option>
+            <option>🇷🇺 Russia</option>
+            <option>🇬🇪 Georgia</option>
+          </select>
+        </div>
+        <div class="fg2"><label data-t="auth_password">Password</label><input type="password" placeholder="Min. 6 characters"></div>
+        <button class="abtn" onclick="doRegister()" data-t="auth_btn_register">Create account</button>
+        <div class="adiv" data-t="auth_or">or</div>
+        <button class="sbtn" data-t="auth_google">🌐 Sign up with Google</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Region Modal -->
+<div class="overlay hidden" id="region-ov">
+  <div class="region-modal">
+    <div class="mhead" style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border)">
+      <h2 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">Select region</h2>
+      <button class="mclose" onclick="closeOverlay('region-ov')">✕</button>
+    </div>
+    <div class="rm-list">
+      <div class="rm-item sel" onclick="selectRegion('ARM','🇦🇲','Yerevan',this)">
+        <span class="flag">🇦🇲</span>
+        <div><div style="font-weight:500">Armenia</div><div class="rm-sub">Հայاستան · Армения</div></div>
+      </div>
+      <div class="rm-item" onclick="selectRegion('RUS','🇷🇺','Moscow',this)">
+        <span class="flag">🇷🇺</span>
+        <div><div style="font-weight:500">Russia</div><div class="rm-sub">Россия</div></div>
+      </div>
+      <div class="rm-item" onclick="selectRegion('GEO','🇬🇪','Tbilisi',this)">
+        <span class="flag">🇬🇪</span>
+        <div><div style="font-weight:500">Georgia</div><div class="rm-sub">საქართველო · Грузия</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Donate Modal -->
+<div class="overlay hidden" id="donate-ov">
+  <div class="donate-modal">
+    <div style="text-align:right;margin-bottom:.5rem">
+      <button class="mclose" onclick="closeOverlay('donate-ov')">✕</button>
+    </div>
+    <div class="donate-header">
+      <h2>Support PetHaven 🐾</h2>
+      <p>Help us keep this service free for everyone who loves animals</p>
+    </div>
+    <div style="font-size:13px;font-weight:600;margin-bottom:.5rem" data-t="donate_amount">Choose amount</div>
+    <div class="amount-pills">
+      <button class="apill" onclick="selAmount(this,3)">$3</button>
+      <button class="apill sel" onclick="selAmount(this,5)">$5</button>
+      <button class="apill" onclick="selAmount(this,10)">$10</button>
+      <button class="apill" onclick="selAmount(this,25)">$25</button>
+    </div>
+    <div class="donate-options">
+      <div class="dopt" onclick="donateCoffee()">
+        <div class="dopt-icon">☕</div>
+        <div class="dopt-text"><strong data-t="donate_coffee">Buy us a coffee</strong><span>buymeacoffee.com/pethaven</span></div>
+        <span style="margin-left:auto;color:var(--brand);font-size:13px">→</span>
+      </div>
+      <div class="dopt" onclick="donateCard()">
+        <div class="dopt-icon">💳</div>
+        <div class="dopt-text"><strong data-t="donate_card">Donate by card</strong><span>Visa, Mastercard, via Stripe</span></div>
+        <span style="margin-left:auto;color:var(--brand);font-size:13px">→</span>
+      </div>
+      <div class="dopt" onclick="donatePaypal()">
+        <div class="dopt-icon">🅿️</div>
+        <div class="dopt-text"><strong data-t="donate_paypal">Donate via PayPal</strong><span>paypal.com/donate</span></div>
+        <span style="margin-left:auto;color:var(--brand);font-size:13px">→</span>
+      </div>
+    </div>
+    <button class="donate-close-btn" onclick="closeOverlay('donate-ov')">Maybe later</button>
+  </div>
+</div>
+
+<!-- Featured Pay Modal -->
+<div class="overlay hidden" id="featured-ov">
+  <div class="modal" style="max-width:400px">
+    <div class="mhead"><h2 data-t="featured_title">Feature your listing</h2><button class="mclose" onclick="closeOverlay('featured-ov')">✕</button></div>
+    <div class="mbody">
+      <p style="font-size:14px;color:var(--txt2);margin-bottom:1.25rem" data-t="featured_sub">7 days featured = 10× more visibility. Choose how to pay:</p>
+      <button class="abtn" style="margin-bottom:10px" onclick="closeOverlay('featured-ov');toast('Redirecting to Stripe...')">
+        💳 <span data-t="featured_stripe">Pay by card — $4.99</span>
+      </button>
+      <button class="abtn" style="background:#9B4DCA" onclick="closeOverlay('featured-ov');toast('Redirecting to Idram...')">
+        🏦 <span data-t="featured_idram">Pay with Idram — 2000 AMD</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────────────
+window._lang = localStorage.getItem('ph_lang') || 'en';
+let _map = null, _mapPins = [];
+let _selAmount = 5;
+
+const PETS = [
+  {id:1,n:'Max',b:'Golden Retriever',p:'Free',t:'adopt',e:'🐶',bg:'#E1F5EE',loc:'Yerevan',c:'🇦🇲',featured:true,lat:40.18,lng:44.51},
+  {id:2,n:'Luna',b:'Persian Cat',p:'$180',t:'sale',e:'🐱',bg:'#FAECE7',loc:'Gyumri',c:'🇦🇲',lat:40.79,lng:43.85},
+  {id:3,n:'Rio',b:'Parrot',p:'Gift',t:'gift',e:'🦜',bg:'#EAF3DE',loc:'Moscow',c:'🇷🇺',lat:55.75,lng:37.62},
+  {id:4,n:'Spike',b:'Bearded Dragon',p:'$95',t:'sale',e:'🦎',bg:'#FAEEDA',loc:'Tbilisi',c:'🇬🇪',lat:41.69,lng:44.83},
+  {id:5,n:'Bella',b:'Labrador',p:'Free',t:'adopt',e:'🐕',bg:'#E6F1FB',loc:'Yerevan',c:'🇦🇲',lat:40.20,lng:44.50},
+  {id:6,n:'Miso',b:'Scottish Fold',p:'$250',t:'sale',e:'🐈',bg:'#FBEAF0',loc:'St Petersburg',c:'🇷🇺',lat:59.93,lng:30.32},
+  {id:7,n:'Tweety',b:'Canary',p:'Gift',t:'gift',e:'🐦',bg:'#E1F5EE',loc:'Batumi',c:'🇬🇪',lat:41.64,lng:41.64},
+  {id:8,n:'Coco',b:'Holland Lop',p:'$45',t:'sale',e:'🐰',bg:'#FCEBEB',loc:'Yerevan',c:'🇦🇲',lat:40.15,lng:44.53},
+];
+
+// ── i18n ─────────────────────────────────────────────────────────────────
+function setLang(l) {
+  window._lang = l;
+  localStorage.setItem('ph_lang', l);
+  document.querySelectorAll('[data-t]').forEach(el => {
+    const v = t(el.getAttribute('data-t'));
+    if (v && v !== el.getAttribute('data-t')) el.textContent = v;
+  });
+  document.querySelectorAll('[data-ph]').forEach(el => {
+    const v = t(el.getAttribute('data-ph'));
+    if (v) el.placeholder = v;
+  });
+  document.getElementById('lang-sel').value = l;
+}
+
+// ── NAV ──────────────────────────────────────────────────────────────────
+function nav(id, species) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('p-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'browse') {
+    renderGrid('browse-grid', PETS);
+    if (species) {
+      document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+    }
+    // Init map lazily
+    setTimeout(initMap, 100);
+  }
+}
+
+function setCat(el, sp) {
+  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  nav('browse', sp);
+  const filtered = sp === 'all' ? PETS : PETS.filter(p => p.e.includes(['🐶','🐱','🐦','🦎','🐰','🐠','🦜','🐄'][['dog','cat','bird','reptile','rabbit','fish','exotic','farm'].indexOf(sp)]));
+  renderGrid('browse-grid', filtered);
+  if (_map) updateMapPins(filtered);
+}
+
+// ── RENDER PET CARD ──────────────────────────────────────────────────────
+function makeCard(p) {
+  const bc = p.t==='adopt'?'b-a':p.t==='sale'?'b-s':'b-g';
+  const bl = p.t==='adopt'?t('badge_adopt'):p.t==='sale'?t('badge_sale'):t('badge_gift');
+  return `<div class="pcard${p.featured?' pfeatured':''}" onclick="toast('Opening ${p.n}...')">
+    <div class="pimg" style="background:${p.bg}">
+      <span class="pbadge ${bc}">${bl}</span>
+      <button class="pfav" onclick="event.stopPropagation();this.textContent=this.textContent==='🤍'?'❤️':'🤍'">🤍</button>
+      ${p.e}
+    </div>
+    <div class="pbody">
+      <div class="pname">${p.n}</div>
+      <div class="pbreed">${p.b}</div>
+      <div class="pfoot">
+        <span class="pprice">${p.p === 'Free' || p.p === 'Gift' ? t('free') : p.p}</span>
+        <span class="ploc">📍 ${p.loc}</span>
+      </div>
+      <span class="pregion">${p.c} ${p.loc}</span>
+    </div>
+  </div>`;
+}
+
+function renderGrid(id, pets) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = pets.map(makeCard).join('') || '<p style="color:var(--txt3);padding:1rem">No pets found</p>';
+  if (id === 'browse-grid') {
+    document.getElementById('b-count').textContent = `Showing ${pets.length} ${t('results')}`;
+  }
+}
+
+// ── MAP VIEW ─────────────────────────────────────────────────────────────
+function initMap() {
+  if (_map) return;
+  const mc = document.getElementById('map-container');
+  if (!mc || mc.offsetParent === null) return;
+  _map = L.map('map-container').setView([43, 42], 4);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 18
+  }).addTo(_map);
+  updateMapPins(PETS);
+}
+
+function updateMapPins(pets) {
+  if (!_map) return;
+  _mapPins.forEach(p => _map.removeLayer(p));
+  _mapPins = [];
+  const colors = { adopt: '#1D9E75', sale: '#D85A30', gift: '#3B6D11' };
+  pets.forEach(p => {
+    if (!p.lat || !p.lng) return;
+    const icon = L.divIcon({
+      html: `<div style="background:${colors[p.t]};width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center"><span style="transform:rotate(45deg);font-size:14px">${p.e}</span></div>`,
+      className: '', iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -34]
+    });
+    const marker = L.marker([p.lat, p.lng], { icon }).addTo(_map);
+    marker.bindPopup(`<b>${p.n}</b><br>${p.b}<br><span style="color:${colors[p.t]};font-weight:600">${p.p}</span><br>📍 ${p.loc} ${p.c}`);
+    _mapPins.push(marker);
+  });
+}
+
+function setView(v) {
+  document.getElementById('vbtn-list').classList.toggle('active', v === 'list');
+  document.getElementById('vbtn-map').classList.toggle('active', v === 'map');
+  document.getElementById('list-view').style.display = v === 'list' ? 'block' : 'none';
+  document.getElementById('map-view').style.display = v === 'map' ? 'block' : 'none';
+  if (v === 'map') { setTimeout(()=>{ initMap(); if(_map) _map.invalidateSize(); }, 50); }
+}
+
+function applyFilters() { renderGrid('browse-grid', PETS); if (_map) updateMapPins(PETS); }
+function liveSearch(q) {
+  if (!q) return;
+  const f = PETS.filter(p => (p.n+p.b).toLowerCase().includes(q.toLowerCase()));
+  renderGrid('browse-grid', f);
+  nav('browse');
+}
+
+// ── AUTH ─────────────────────────────────────────────────────────────────
+function openAuth() { document.getElementById('auth-ov').classList.remove('hidden'); }
+function authTab(el, id) {
+  document.querySelectorAll('.mtab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('al').style.display = id==='al'?'block':'none';
+  document.getElementById('ar').style.display = id==='ar'?'block':'none';
+}
+function doLogin() { closeOverlay('auth-ov'); toast('Welcome back! 👋'); }
+function doRegister() { closeOverlay('auth-ov'); toast('Account created! Welcome to PetHaven 🐾'); }
+
+// ── REGION ───────────────────────────────────────────────────────────────
+function openRegion() { document.getElementById('region-ov').classList.remove('hidden'); }
+function selectRegion(code, flag, city, el) {
+  document.querySelectorAll('.rm-item').forEach(i => i.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('tb-flag').textContent = flag;
+  document.getElementById('tb-region').textContent = t('country_' + code);
+  closeOverlay('region-ov');
+  toast(`Region set to ${t('country_' + code)} ${flag}`);
+}
+
+// ── DONATE ───────────────────────────────────────────────────────────────
+function openDonate() { document.getElementById('donate-ov').classList.remove('hidden'); }
+function selAmount(btn, amt) {
+  document.querySelectorAll('.apill').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+  _selAmount = amt;
+}
+function donateCoffee() {
+  closeOverlay('donate-ov');
+  toast('Opening Buy Me a Coffee ☕');
+  setTimeout(() => window.open('https://www.buymeacoffee.com/pethaven', '_blank'), 400);
+}
+function donateCard() {
+  closeOverlay('donate-ov');
+  toast(`Processing $${_selAmount} donation via Stripe...`);
+  // In production: POST /api/payments/stripe/donate { amount: _selAmount }
+}
+function donatePaypal() {
+  closeOverlay('donate-ov');
+  toast('Opening PayPal donation 🅿️');
+}
+
+// ── FEATURED ─────────────────────────────────────────────────────────────
+function openFeaturedPay() { document.getElementById('featured-ov').classList.remove('hidden'); }
+
+// ── PROFILE TABS ─────────────────────────────────────────────────────────
+function showTab(el, id) {
+  document.querySelectorAll('.pni').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  ['t-about','t-posts','t-favs','t-msgs','t-settings'].forEach(tid => {
+    const e = document.getElementById(tid);
+    if (e) e.style.display = tid === id ? 'block' : 'none';
+  });
+}
+
+// ── POST FORM ────────────────────────────────────────────────────────────
+function selType(btn) {
+  document.querySelectorAll('.tbtn').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+}
+function publishListing() {
+  toast(t('post_success'));
+  setTimeout(() => nav('home'), 1000);
+}
+
+// ── HELPERS ──────────────────────────────────────────────────────────────
+function closeOverlay(id) { document.getElementById(id).classList.add('hidden'); }
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 2800);
+}
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.add('hidden'); });
+});
+
+// ── INIT ─────────────────────────────────────────────────────────────────
+renderGrid('home-grid', PETS.slice(0, 4));
+renderGrid('world-grid', PETS.slice(4));
+renderGrid('prof-grid', PETS.slice(0, 3));
+renderGrid('fav-grid', PETS.slice(2, 5));
+setLang(window._lang);
+
+// Register PWA service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js')
+    .then(() => console.log('🐾 PetHaven PWA ready'))
+    .catch(e => console.warn('SW:', e));
+}
+</script>
+</body>
+</html>
